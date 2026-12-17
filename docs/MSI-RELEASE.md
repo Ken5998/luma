@@ -1,7 +1,8 @@
 # Production MSI release preparation
 
-Luma v0.1.3 is the current stable MSI distribution; it fixes screensaver sizing on
-mixed-DPI multi-monitor setups. v0.1.2 added the Windows Installed Apps icon.
+Luma v0.2.0 is the current stable MSI distribution; it adds wallpaper and custom
+color palettes. v0.1.3 fixed screensaver sizing on mixed-DPI multi-monitor setups,
+and v0.1.2 added the Windows Installed Apps icon.
 It retains the known uninstall rollback limitation and tested recovery instructions.
 The maintainer first authorized stable distribution with that limitation for
 v0.1.1 on 2026-10-12, prioritizing installation/migration and withdrawal of the
@@ -317,3 +318,28 @@ VirusTotal reports for both files are linked in the
 publication scan completes. README and website references were advanced to
 v0.1.3 after publication. The known non-elevated uninstall rollback limitation
 remains documented in the release notes.
+
+## Luma v0.2.0 wallpaper and custom colors release, 2026-12-17
+
+The release adds two palette choices. **Desktop wallpaper** reads each display's
+wallpaper through `IDesktopWallpaper` at startup and renders its dominant colors;
+**Custom colors** stores 2 to 8 user-chosen `#RRGGBB` colors in `settings.json`.
+Existing preference files keep their meaning. It was published automatically by
+the version bump on main.
+
+- Release tag: `v0.2.0`, source commit `75c6a21`.
+- [Release workflow](https://github.com/Ken5998/luma/actions/runs/50162547658): passed,
+  including application tests (67 passed, GPU/interactive-only tests skipped),
+  native installer, deployment, uninstall handoff and VirusTotal script tests.
+- Installer and packaging behavior are unchanged.
+
+| Final release file | SHA-256 |
+| --- | --- |
+| Luma-0.2.0-Setup-x64.msi | 901e38513e5a34d5eef5801f95955b773611c8cf1824eee57b33823c007b0323 |
+| Luma-0.2.0-windows-x64.zip | 35087ed0d35b5b4ca4f642d1a91d18e12fd1864f307033c283cf3d2d4a5c412f |
+
+VirusTotal reported 0 malicious and 0 suspicious engine results for both files on
+2026-12-17; the reports are linked in the
+[v0.2.0 release notes](https://github.com/Ken5998/luma/releases/tag/v0.2.0). README
+and website references were advanced to v0.2.0 after publication. The known
+non-elevated uninstall rollback limitation remains documented in the release notes.
