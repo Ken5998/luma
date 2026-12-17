@@ -423,3 +423,47 @@ fn freedom_palette_renders_visible_lines() {
         "Freedom must render visible colors instead of a black frame"
     );
 }
+
+#[test]
+#[ignore = "requires a GPU adapter"]
+fn custom_palette_renders_only_its_own_colors() {
+    let instance = wgpu::Instance::default();
+    let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+    let renderer = Renderer::new(&adapter, false);
+    // A warm ring: any visible pixel must stay red/orange, never blue.
+    let settings = Arc::new(Settings {
+        seed: Some("custom palette regression".into()),
+        color_mode: luma::settings::ColorMode::Palette(vec![
+            [1.0, 0.1, 0.0, 1.0],
+            [1.0, 0.6, 0.0, 1.0],
+            [0.9, 0.3, 0.1, 1.0],
+        ]),
+        ..Default::default()
+    });
+    let mut luma = Luma::new(
+        &renderer.device,
+        &renderer.queue,
+        wgpu::TextureFormat::Rgba8Unorm,
+        640,
+        400,
+        640,
+        400,
+        BackendCaps {
+            float32_filterable: false,
+        },
+        &settings,
+    )
+    .unwrap();
+    renderer.advance(&mut luma, &mut 0.0, 90);
+    let pixels = renderer.snapshot(&luma, 640, 400);
+    assert!(
+        pixels.chunks_exact(4).any(|p| p[0] > 30),
+        "a custom palette must render visible lines"
+    );
+    assert!(
+        pixels
+            .chunks_exact(4)
+            .all(|p| p[2] <= p[0].saturating_add(8)),
+        "lines must use the custom colors, not another palette"
+    );
+}

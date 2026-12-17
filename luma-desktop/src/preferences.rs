@@ -1,11 +1,50 @@
+use luma::palette::parse_hex;
 use luma::settings::{ColorMode, ColorPreset};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// The palette menu: the built-in presets plus wallpaper and custom colors.
+/// Serialized names of the presets are unchanged from earlier versions.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Palette {
+    #[default]
+    Original,
+    Plasma,
+    Poolside,
+    Freedom,
+    Aurora,
+    /// Colors extracted from each display's wallpaper at startup.
+    Wallpaper,
+    /// The user's `customColors`.
+    Custom,
+}
+
+impl Palette {
+    fn preset(self) -> Option<ColorPreset> {
+        match self {
+            Palette::Original => Some(ColorPreset::Original),
+            Palette::Plasma => Some(ColorPreset::Plasma),
+            Palette::Poolside => Some(ColorPreset::Poolside),
+            Palette::Freedom => Some(ColorPreset::Freedom),
+            Palette::Aurora => Some(ColorPreset::Aurora),
+            Palette::Wallpaper | Palette::Custom => None,
+        }
+    }
+}
+
+pub const MIN_CUSTOM_COLORS: usize = 2;
+pub const MAX_CUSTOM_COLORS: usize = 8;
+
+/// Starting point for the custom palette: a warm sunset ring.
+pub const DEFAULT_CUSTOM_COLORS: [&str; 4] = ["#FF7A59", "#FFC15E", "#FF5C8A", "#8E6CFF"];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Preferences {
-    pub palette: ColorPreset,
+    pub palette: Palette,
+    /// `#RRGGBB` colors for the Custom palette, kept when another palette is
+    /// selected so switching back restores them.
+    pub custom_colors: Vec<String>,
     pub speed: u32,
     pub size: u32,
     pub quality: String,
@@ -16,7 +55,8 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            palette: ColorPreset::Original,
+            palette: Palette::Original,
+            custom_colors: DEFAULT_CUSTOM_COLORS.map(String::from).to_vec(),
             speed: 100,
             size: 100,
             quality: "Balanced".into(),
@@ -34,15 +74,35 @@ impl Preferences {
             || !["Low", "Balanced", "High"].contains(&prefs.quality.as_str())
             || prefs.clock_monitor.is_empty()
             || prefs.clock_monitor.len() > 64
+            || !(MIN_CUSTOM_COLORS..=MAX_CUSTOM_COLORS).contains(&prefs.custom_colors.len())
+            || prefs.custom_colors.iter().any(|c| parse_hex(c).is_none())
         {
             return Err("Unsupported preference value".into());
         }
         Ok(prefs)
     }
 
-    pub fn renderer_settings(&self) -> luma::Settings {
+    /// Colors to render. `wallpaper` holds this display's wallpaper palette,
+    /// if one could be read; without it the wallpaper choice shows Original.
+    pub fn color_mode(&self, wallpaper: Option<&[[f32; 4]]>) -> ColorMode {
+        match (self.palette.preset(), self.palette) {
+            (Some(preset), _) => ColorMode::Preset(preset),
+            (None, Palette::Custom) => ColorMode::Palette(
+                self.custom_colors
+                    .iter()
+                    .filter_map(|c| parse_hex(c))
+                    .collect(),
+            ),
+            (None, _) => wallpaper
+                .filter(|colors| !colors.is_empty())
+                .map(|colors| ColorMode::Palette(colors.to_vec()))
+                .unwrap_or_default(),
+        }
+    }
+
+    pub fn renderer_settings(&self, wallpaper: Option<&[[f32; 4]]>) -> luma::Settings {
         luma::Settings {
-            color_mode: ColorMode::Preset(self.palette),
+            color_mode: self.color_mode(wallpaper),
             overall_scale: self.size as f32 / 100.0,
             fluid_size: match self.quality.as_str() {
                 "Low" => 64,
@@ -130,7 +190,8 @@ mod tests {
             String::from_utf8_lossy(&output.stderr)
         );
         let saved = Preferences::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(saved.palette, ColorPreset::Plasma);
+        assert_eq!(saved.palette, Palette::Plasma);
+        assert_eq!(saved.custom_colors, ["#102030", "#405060", "#FFEEDD"]);
         assert_eq!(saved.speed, 150);
         assert_eq!(saved.size, 125);
         assert_eq!(saved.quality, "High");
@@ -146,13 +207,62 @@ mod tests {
         assert_eq!(prefs.speed, 100);
         assert!(!prefs.clock_enabled);
         assert_eq!(prefs.clock_monitor, "Primary");
+        assert_eq!(prefs.custom_colors, DEFAULT_CUSTOM_COLORS);
         assert_eq!(
-            prefs.renderer_settings().color_mode,
+            prefs.renderer_settings(None).color_mode,
             ColorMode::Preset(ColorPreset::Poolside)
         );
         assert_eq!(
-            prefs.renderer_settings().fluid_size,
+            prefs.renderer_settings(None).fluid_size,
             luma::Settings::default().fluid_size
+        );
+    }
+    #[test]
+    fn existing_palette_names_keep_their_serialized_form() {
+        for (name, preset) in [
+            ("Original", ColorPreset::Original),
+            ("Plasma", ColorPreset::Plasma),
+            ("Poolside", ColorPreset::Poolside),
+            ("Freedom", ColorPreset::Freedom),
+            ("Aurora", ColorPreset::Aurora),
+        ] {
+            let prefs = Preferences::parse(&format!(r#"{{"palette":"{name}"}}"#)).unwrap();
+            assert_eq!(prefs.color_mode(None), ColorMode::Preset(preset));
+            assert!(serde_json::to_string(&prefs)
+                .unwrap()
+                .contains(&format!(r#""palette":"{name}""#)));
+        }
+    }
+    #[test]
+    fn custom_palette_renders_the_saved_colors_in_order() {
+        let prefs = Preferences::parse(
+            r##"{"palette":"Custom","customColors":["#FF0000","#00ff80","#0000FF"]}"##,
+        )
+        .unwrap();
+        assert_eq!(
+            prefs.color_mode(Some(&[[0.5, 0.5, 0.5, 1.0]])),
+            ColorMode::Palette(vec![
+                [1.0, 0.0, 0.0, 1.0],
+                [0.0, 1.0, 128.0 / 255.0, 1.0],
+                [0.0, 0.0, 1.0, 1.0],
+            ])
+        );
+    }
+    #[test]
+    fn wallpaper_palette_uses_the_display_colors_or_falls_back_to_original() {
+        let prefs = Preferences::parse(r#"{"palette":"Wallpaper"}"#).unwrap();
+        let colors = [[0.2, 0.3, 0.9, 1.0], [0.9, 0.5, 0.2, 1.0]];
+        assert_eq!(
+            prefs.renderer_settings(Some(&colors)).color_mode,
+            ColorMode::Palette(colors.to_vec())
+        );
+        assert_eq!(
+            prefs.color_mode(None),
+            ColorMode::Preset(ColorPreset::Original)
+        );
+        assert_eq!(
+            prefs.color_mode(Some(&[])),
+            ColorMode::Preset(ColorPreset::Original)
         );
     }
     #[test]
@@ -164,6 +274,10 @@ mod tests {
             r#"{"quality":"Ultra"}"#,
             r#"{"palette":"Unknown"}"#,
             r#"{"speed":null}"#,
+            r##"{"customColors":["#FF0000"]}"##,
+            r##"{"customColors":["#FF0000","red"]}"##,
+            r##"{"customColors":["#FF0000","#00FF00","#0000FF","#FF0000","#00FF00","#0000FF","#FF0000","#00FF00","#0000FF"]}"##,
+            r#"{"customColors":null}"#,
         ] {
             assert!(Preferences::parse(value).is_err());
         }
@@ -171,7 +285,8 @@ mod tests {
     #[test]
     fn round_trip_maps_user_choices_without_changing_base_units() {
         let prefs = Preferences {
-            palette: ColorPreset::Plasma,
+            palette: Palette::Custom,
+            custom_colors: vec!["#123456".into(), "#ABCDEF".into()],
             speed: 150,
             size: 200,
             quality: "High".into(),
@@ -180,7 +295,7 @@ mod tests {
         };
         let reloaded = Preferences::parse(&serde_json::to_string(&prefs).unwrap()).unwrap();
         assert_eq!(reloaded, prefs);
-        let settings = reloaded.renderer_settings();
+        let settings = reloaded.renderer_settings(None);
         assert_eq!(settings.fluid_size, 256);
         assert_eq!(settings.overall_scale, 2.0);
         assert_eq!(settings.line_width, luma::Settings::default().line_width);

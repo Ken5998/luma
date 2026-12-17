@@ -1,6 +1,6 @@
 use crate::grid::Grid;
 use crate::render::view::ViewTransform;
-use crate::settings::{ColorMode, Settings};
+use crate::settings::Settings;
 
 use bytemuck::Zeroable;
 use std::borrow::Cow;
@@ -181,20 +181,18 @@ impl Context {
             new_line_uniforms
         };
 
-        if let ColorMode::Preset(preset) = settings.color_mode {
-            if let Some(color_wheel) = preset.to_color_wheel() {
-                self.color_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("buffer:color"),
-                    size: 4 * (color_wheel.len() as u64),
-                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
-                    mapped_at_creation: false,
-                });
+        if let Some(color_wheel) = settings.color_mode.color_wheel() {
+            self.color_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("buffer:color"),
+                size: 4 * (color_wheel.len() as u64),
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
+                mapped_at_creation: false,
+            });
 
-                queue.write_buffer(&self.color_buffer, 0, bytemuck::cast_slice(&[color_wheel]));
+            queue.write_buffer(&self.color_buffer, 0, bytemuck::cast_slice(&color_wheel));
 
-                self.color_mode = 1;
-                self.update_color_bindings(device, queue, None, None);
-            }
+            self.color_mode = 1;
+            self.update_color_bindings(device, queue, None, None);
         }
 
         queue.write_buffer(

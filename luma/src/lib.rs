@@ -1,6 +1,7 @@
 pub mod display_size;
 mod engine;
 mod grid;
+pub mod palette;
 pub mod render;
 mod rng;
 pub mod settings;

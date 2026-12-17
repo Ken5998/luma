@@ -4,6 +4,7 @@
 mod clock_overlay;
 mod preferences;
 mod screensaver;
+mod wallpaper;
 use image::RgbaImage;
 use screensaver::{Mode, MouseExit};
 use std::sync::{Arc, Mutex};
@@ -126,6 +127,8 @@ struct LumaApp {
     mode: Mode,
     monitor: Option<MonitorHandle>,
     preferences: preferences::Preferences,
+    /// Colors from this display's wallpaper, for the wallpaper palette.
+    wallpaper_palette: Option<wallpaper::Palette>,
     mouse_exit: MouseExit,
     runtime: tokio::runtime::Runtime,
     window: Option<Arc<Window>>,
@@ -236,6 +239,23 @@ impl ApplicationHandler for MultiMonitorApp {
             .find(|monitor| monitor.name().as_deref() == Some(preferences.clock_monitor.as_str()))
             .cloned()
             .or_else(|| event_loop.primary_monitor());
+        // Read every display's wallpaper up front, in parallel; windowed and
+        // preview modes follow the primary display's wallpaper.
+        let mut wallpaper_palettes = if preferences.palette == preferences::Palette::Wallpaper {
+            let bounds: Vec<_> = monitors
+                .iter()
+                .map(|monitor| {
+                    monitor.as_ref().map(|m| {
+                        let (position, size) = (m.position(), m.size());
+                        wallpaper::Bounds::new(position.x, position.y, size.width, size.height)
+                    })
+                })
+                .collect();
+            wallpaper::palettes(&bounds)
+        } else {
+            vec![None; monitors.len()]
+        }
+        .into_iter();
         for monitor in monitors {
             let mut display_preferences = preferences.clone();
             display_preferences.clock_enabled &=
@@ -253,6 +273,7 @@ impl ApplicationHandler for MultiMonitorApp {
                 mode: self.mode,
                 monitor,
                 preferences: display_preferences,
+                wallpaper_palette: wallpaper_palettes.next().flatten(),
                 mouse_exit: MouseExit::default(),
                 runtime: tokio::runtime::Builder::new_multi_thread()
                     .worker_threads(1)
@@ -469,7 +490,10 @@ impl ApplicationHandler for LumaApp {
                 self.monitor.as_ref().and_then(|m| m.name())
             );
         }
-        let settings = Arc::new(self.preferences.renderer_settings());
+        let settings = Arc::new(
+            self.preferences
+                .renderer_settings(self.wallpaper_palette.as_deref()),
+        );
         let luma = Luma::new(
             &device,
             &command_queue,

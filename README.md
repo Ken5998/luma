@@ -13,6 +13,8 @@ Luma is an independent MIT-licensed fork, currently under development.
 - Fullscreen animation on each display connected at startup.
 - Independent scenes with per-monitor resolution and DPI scaling.
 - Five color palettes, including Aurora: teal, violet, and pink inspired by northern lights.
+- Colors from your desktop wallpaper: each display takes its palette from its own background.
+- Custom colors: build your own palette of 2 to 8 colors.
 - An optional local-time clock, centered at the top of a chosen display.
 - Hidden cursor in screensaver mode.
 - Exit all screens with a key press, mouse click, scroll, or mouse movement.
@@ -148,7 +150,9 @@ Open **Settings** in Windows Screen Saver Settings, or run:
 .\target\release\Luma.exe /c
 ```
 
-- **Color palette:** Original, Plasma, Poolside, Freedom, or Aurora.
+- **Color palette:** Original, Plasma, Poolside, Freedom, Aurora, Desktop wallpaper, or Custom colors.
+  - **Desktop wallpaper:** every time Luma starts, each display extracts its dominant colors from its own wallpaper, including per-display wallpapers and slideshows. Colors are brightened so lines stay visible on dark pictures; a solid-color background gives shades of that color. If no wallpaper can be read, Luma uses Original and writes the reason to `Luma.log`.
+  - **Custom colors:** 2 to 8 colors chosen with the Windows color picker. Click a swatch to change it; **+** and **−** add or remove colors. Lines blend between neighboring colors as they change direction, and the last color blends back into the first. Your colors are kept when you switch to another palette.
 - **Animation speed:** 50–200% of the default speed.
 - **Line size:** 50–200%, independent of display DPI.
 - **Simulation quality:** Low, Balanced (default), or High. Higher quality uses more GPU resources on each display.

@@ -126,9 +126,12 @@ impl Default for PressureMode {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub enum ColorMode {
     Preset(ColorPreset),
+    /// Opaque RGBA colors interpolated around the direction ring, such as a
+    /// user-defined palette or colors extracted from a wallpaper.
+    Palette(Vec<[f32; 4]>),
     ImageFile(std::path::PathBuf),
 }
 
@@ -138,11 +141,41 @@ impl Default for ColorMode {
     }
 }
 
+impl ColorMode {
+    /// Flattened RGBA ring for the GPU color buffer, if this mode uses one.
+    /// Palette entries are sanitized: non-finite channels become 0, channels
+    /// are clamped to [0, 1], and alpha is forced opaque.
+    pub fn color_wheel(&self) -> Option<Vec<f32>> {
+        match self {
+            ColorMode::Preset(preset) => preset.to_color_wheel().map(|wheel| wheel.to_vec()),
+            ColorMode::Palette(colors) if !colors.is_empty() => Some(
+                colors
+                    .iter()
+                    .flat_map(|rgba| {
+                        let channel = |c: f32| {
+                            if c.is_finite() {
+                                c.clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            }
+                        };
+                        [channel(rgba[0]), channel(rgba[1]), channel(rgba[2]), 1.0]
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        }
+    }
+}
+
 impl From<ColorMode> for u32 {
     fn from(val: ColorMode) -> Self {
         match val {
             ColorMode::Preset(ColorPreset::Original) => 0,
             ColorMode::Preset(_) => 1,
+            // An empty palette has nothing to interpolate; use Original.
+            ColorMode::Palette(colors) if colors.is_empty() => 0,
+            ColorMode::Palette(_) => 1,
             ColorMode::ImageFile(_) => 2,
         }
     }
@@ -247,6 +280,28 @@ mod tests {
             COLOR_SCHEME_FREEDOM
         );
         assert_eq!(u32::from(ColorMode::Preset(ColorPreset::Original)), 0);
+    }
+
+    #[test]
+    fn custom_palettes_fill_the_color_buffer_with_sanitized_opaque_colors() {
+        let mode = ColorMode::Palette(vec![[0.2, 0.4, 0.6, 1.0], [1.5, -0.25, f32::NAN, 0.0]]);
+        assert_eq!(u32::from(mode.clone()), 1);
+        assert_eq!(
+            mode.color_wheel().unwrap(),
+            vec![0.2, 0.4, 0.6, 1.0, 1.0, 0.0, 0.0, 1.0]
+        );
+        let empty = ColorMode::Palette(Vec::new());
+        assert_eq!(u32::from(empty.clone()), 0);
+        assert!(empty.color_wheel().is_none());
+        assert!(ColorMode::Preset(ColorPreset::Original)
+            .color_wheel()
+            .is_none());
+        assert_eq!(
+            ColorMode::Preset(ColorPreset::Aurora)
+                .color_wheel()
+                .unwrap(),
+            COLOR_SCHEME_AURORA.to_vec()
+        );
     }
 
     #[test]
