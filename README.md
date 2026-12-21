@@ -1,12 +1,20 @@
-![Luma — Windows screensaver](docs/luma-banner.svg)
+![Luma, a free screensaver for Windows, running on a PC monitor and selected in Windows Screen Saver Settings](docs/luma-banner.jpg)
 
 # Luma
 
-A Windows screensaver with flowing, GPU-rendered light. Based on [Flux by Sander Melnikov](https://github.com/sandydoo/flux), inspired by the Drift screensaver on macOS.
+**Luma is a free, open-source screensaver for Windows.** When your PC sits idle, it fills every screen with flowing, GPU-rendered light. Move the mouse or press a key and you're right back.
 
-Luma is an independent MIT-licensed fork, currently under development.
+Based on [Flux by Sander Melnikov](https://github.com/sandydoo/flux), inspired by the Drift screensaver on macOS. Luma is an independent MIT-licensed fork, currently under development.
 
-[Website](https://luma.ksmvc.ch) · [Releases](https://github.com/Ken5998/luma/releases)
+**[Download for Windows](https://github.com/Ken5998/luma/releases/latest)** · [See it moving on the website](https://luma.ksmvc.ch) · [All releases](https://github.com/Ken5998/luma/releases)
+
+## How it works
+
+1. Install Luma with the MSI, or extract the ZIP and run **Install.cmd**. No administrator rights are needed.
+2. Open Windows Screen Saver Settings, make sure **Luma** is selected, choose the wait time and sign-in preference, then click Apply.
+3. When your PC sits idle for that long, Windows starts Luma on every connected display. Any key press or mouse movement brings your desktop back.
+
+Open **Settings** in the same dialog to pick a palette, follow your wallpaper colors, build your own palette, change the speed or turn on the clock.
 
 ## Features
 
@@ -221,7 +229,7 @@ Both graphical and script-based per-user installers are available.
 
 ## Website
 
-The English landing page lives in [`site/`](site/README.md), with interactive palette illustrations and an optional clock preview. The GitHub Actions workflow builds and tests the Windows package, then publishes the site through GitHub Pages. Download buttons open the latest stable GitHub release page, where users can choose MSI or ZIP and read the uninstall rollback note. A documentation update does not replace a released binary. See the [deployment instructions](site/README.md) for the custom domain `luma.ksmvc.ch`.
+The English landing page lives in [`site/`](site/README.md), with an interactive screensaver preview (an idle desktop that gives way to Luma), palette illustrations and an optional clock preview. The GitHub Actions workflow builds and tests the Windows package, then publishes the site through GitHub Pages. Download buttons open the latest stable GitHub release page, where users can choose MSI or ZIP and read the uninstall rollback note. A documentation update does not replace a released binary. See the [deployment instructions](site/README.md) for the custom domain `luma.ksmvc.ch`.
 
 ## Repository structure
 
