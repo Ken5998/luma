@@ -64,7 +64,20 @@ const motion=document.querySelector('#motion');function updateMotion(){motion.te
 motion.addEventListener('click',()=>{paused=!paused;updateMotion();});
 reduced.addEventListener('change',()=>{paused=reduced.matches;updateMotion();});
 document.addEventListener('visibilitychange',animate);
-document.querySelectorAll('[data-palette]').forEach(button=>button.addEventListener('click',()=>{palette=button.dataset.palette;document.querySelectorAll('[data-palette]').forEach(b=>{const selected=b===button;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});document.querySelector('#palette-name').textContent=`${String(Object.keys(colors).indexOf(palette)+1).padStart(2,'0')} / ${palette.toUpperCase()}`;render();}));
-const clock=document.querySelector('#clock');function updateClock(){clock.textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());}
-document.querySelector('#clock-toggle').addEventListener('change',event=>{clock.hidden=!event.target.checked;updateClock();});
-setInterval(updateClock,1000);new ResizeObserver(resize).observe(canvas);resize();updateMotion();
+document.querySelectorAll('[data-palette]').forEach(button=>button.addEventListener('click',()=>{palette=button.dataset.palette;document.querySelectorAll('[data-palette]').forEach(b=>{const selected=b===button;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});document.querySelector('#palette-name').textContent=`${String(Object.keys(colors).indexOf(palette)+1).padStart(2,'0')} / ${palette.toUpperCase()}`;showSaver();render();}));
+const clock=document.querySelector('#clock'),taskbarTime=document.querySelector('#taskbar-time');function updateClock(){const now=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());clock.textContent=now;taskbarTime.textContent=now;}
+document.querySelector('#clock-toggle').addEventListener('change',event=>{clock.hidden=!event.target.checked;updateClock();showSaver();});
+// The preview tells the screensaver story: an idle Windows desktop, a short
+// countdown, then Luma. Pointer movement (or a tap) wakes it like the real one.
+const screenEl=document.querySelector('#screen'),desktop=document.querySelector('#desktop'),chip=document.querySelector('#idle-chip'),idleCount=document.querySelector('#idle-count');
+let idleTimer=0,countdown=0;
+function stopTimers(){clearTimeout(idleTimer);clearInterval(countdown);}
+function showSaver(){stopTimers();desktop.classList.add('hidden');}
+function startIdle(){stopTimers();let left=3;idleCount.textContent=left;chip.classList.remove('quiet');countdown=setInterval(()=>{left-=1;if(left<=0)showSaver();else idleCount.textContent=left;},1000);}
+function wake(){stopTimers();desktop.classList.remove('hidden');chip.classList.add('quiet');idleTimer=setTimeout(startIdle,1200);}
+screenEl.addEventListener('pointermove',event=>{if(event.pointerType!=='touch')wake();});
+screenEl.addEventListener('click',wake);
+if(matchMedia('(hover: none)').matches)document.querySelector('#wake-hint').textContent='Tap the screen to wake it';
+if(reduced.matches)showSaver();
+else new IntersectionObserver((entries,observer)=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();if(!desktop.classList.contains('hidden'))startIdle();}},{threshold:.6}).observe(screenEl);
+updateClock();setInterval(updateClock,1000);new ResizeObserver(resize).observe(canvas);resize();updateMotion();

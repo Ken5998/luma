@@ -2,6 +2,10 @@
 
 Static landing page for https://luma.ksmvc.ch. No npm dependencies or build step.
 The canvas is an illustrative palette study, not the Rust simulation.
+The hero shows it on a PC monitor: a stylized Windows desktop goes idle, counts
+down and gives way to the screensaver; pointer movement or a tap wakes it again.
+`og-image.jpg` (1200×630) is the link preview for social and chat apps. Refresh
+it when the tagline or the hero changes.
 
 ## Publish with GitHub Pages
 
